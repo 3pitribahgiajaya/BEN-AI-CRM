@@ -663,7 +663,7 @@ function apSave(){if(isLocked(ED))return alert('Dokumen terkunci. Ajukan revisi 
  if(['Diajukan','Disetujui'].includes(e['Status Approval'])&&e['ID Registrasi']){const a=rows('3_Analisa').filter(x=>x['ID Registrasi']===e['ID Registrasi']),u=a.filter(x=>x.file).length;if(u<a.length&&!confirm(`Dokumen hasil analisa baru ${u} dari ${a.length} item. Tetap simpan?`))return}
  if(EDi>=0)rows(n)[EDi]=e;else rows(n).push(e);
  if(e['ID Registrasi'])advance(e['ID Registrasi'],SP[n](e));
- if(!rows('6_Customer').some(c=>c['Nama PT']===e['Nama PT']))rows('6_Customer').push({'Nama PT':e['Nama PT'],items:[],ttd:{}});
+ /* Customer database is created only after the quotation is accepted by the customer. */
  persist();ED=null;render()}
 document.addEventListener('input',e=>{const t=e.target;if(!ED)return;
  if(t.dataset.s){ED.sec[t.dataset.s][t.dataset.i][t.dataset.f]=t.type==='checkbox'?t.checked:t.value;upd()}
