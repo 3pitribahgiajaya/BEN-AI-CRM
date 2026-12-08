@@ -810,7 +810,6 @@ const rpf=v=>'Rp '+fmt(v);
 function docHtml(body,css,auto){return`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Cetak</title><style>@page{size:A4;margin:12mm}body{margin:0;color:#000;background:#fff}${css}table{border-collapse:collapse;width:100%}.pb{page-break-before:always}</style></head><body>${body}${auto?'<script>addEventListener("load",()=>setTimeout(()=>print(),400))<\/script>':''}
 
 
-<script src="./unit-conversion.js"></script>
 </body></html>`}
 function showDoc(body,css,fn){const html=docHtml(body,css,false);window._doc={body,css,fn};
  $('#pv').innerHTML=`<div class="ov" style="align-items:stretch;z-index:40"><div class="md" style="max-width:920px;height:96%;border-radius:12px;display:flex;flex-direction:column"><div class="bar" style="margin-top:0"><button class="p" id="pp">🖨 Cetak</button><button id="pd">Unduh HTML siap cetak</button><button id="px">Tutup</button></div><iframe id="pf" style="flex:1;background:#fff;border:1px solid var(--bd);border-radius:8px;width:100%"></iframe></div></div>`;
@@ -2769,5 +2768,6 @@ cur='CRM_Dashboard';render();
 })();
 </script>
 
+<script src="./unit-conversion.js"></script>
 <script src="./ben-sync.js"></script>
 </body></html>
