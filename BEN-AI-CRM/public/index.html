@@ -2766,5 +2766,91 @@ cur='CRM_Dashboard';render();
 })();
 </script>
 
-<script src="./unit-conversion.js"></script>
+<script src="./unit-conversion.js">
+/* BEN workflow: quotation approval / negotiation / rejection */
+(function(){
+  const addOnce=(a,v)=>{if(!a.includes(v))a.push(v)};
+  addOnce(L.pnw,'Ditolak');
+  addOnce(PILL.dg,'Ditolak');
+  addOnce(PILL.ok,'Disetujui Customer');
+
+  const findOffer=id=>rows('5_Penawaran').find(x=>String(x['No. Surat Penawaran'])===String(id));
+  const findProgress=reg=>rows('1_Progress').find(x=>String(x['ID Registrasi'])===String(reg));
+  const rejection=(offer,reason)=>{
+    if(!offer)return;
+    offer.Status='Ditolak';
+    offer['Alasan Penolakan']=reason||'Harga negosiasi tidak memenuhi batas margin minimum 20%.';
+    const reg=offer['ID Registrasi'],p=findProgress(reg),doc=offer['No. Surat Penawaran'];
+    if(p){p['Status Progress']='Ditolak';p.pst1='Ditolak';p.pt1=Date.now();p['Keterangan Status']=offer['Alasan Penolakan'];}
+    addTolak({reg,nama:offer['Nama PT'],step:5,mod:'5_Penawaran',doc,alasan:offer['Alasan Penolakan']});
+    custLog(offer['Nama PT'],{t:Date.now(),u:curUser().name,step:5,reg,doc,st:'Ditolak',ket:offer['Alasan Penolakan']});
+  };
+  const priceOf=(ap,item)=>{
+    const S=ap.sec||{},all=[...(S.padat||[]),...(S.cair||[])];
+    return all.find(x=>(item.pid&&x.pid===item.pid)||(item.kode&&x.kode===item.kode)||(item.item&&x.item===item.item));
+  };
+  const makeNegotiationApproval=offer=>{
+    const reg=offer['ID Registrasi'];
+    if(!reg)return alert('Negosiasi belum bisa diproses: ID Registrasi penawaran belum diisi.');
+    if(offer.negotiationApprovalId&&rows('4_Approval_Plan').some(x=>x['No. Approval']===offer.negotiationApprovalId))return;
+    const prev=rows('4_Approval_Plan').filter(x=>x['ID Registrasi']===reg&&x['Status Approval']==='Disetujui').pop();
+    const ap=prev?JSON.parse(JSON.stringify(prev)):apNew();
+    ap['No. Approval']=nextId('4_Approval_Plan','No. Approval','APR-26-');
+    ap['ID Registrasi']=reg;ap['Nama PT']=offer['Nama PT'];ap['Status Approval']='Draft';
+    ap.ttd={};delete ap.pst;delete ap.pt;delete ap.pu;
+    ap.negotiationOfferId=offer['No. Surat Penawaran'];
+    ap.Note=(ap.Note?ap.Note+'\n':'')+'REVIEW NEGOSIASI: hitung ulang harga sesuai harga negosiasi customer. Batas margin minimum 20%.';
+    (offer.items||[]).forEach(it=>{const row=priceOf(ap,it);if(row&&it.harga!==''&&it.harga!=null)row.price=it.harga});
+    if(!prev&&typeof syncItems==='function')syncItems(ap,false);
+    rows('4_Approval_Plan').push(ap);
+    offer.negotiationApprovalId=ap['No. Approval'];
+    offer.negotiationRound=(Number(offer.negotiationRound)||0)+1;
+    const p=findProgress(reg);if(p)p['Status Progress']='Approval Plan';
+    alert('Negosiasi dikembalikan ke Approval Plan. Harga penawaran telah disalin ke kalkulasi untuk review margin. Target margin minimum 20%.');
+  };
+
+  const oldAfter=CF['5_Penawaran'].after;
+  CF['5_Penawaran'].after=function(r){
+    if(r.Status==='Negosiasi'){makeNegotiationApproval(r);return}
+    if(r.Status==='Ditolak'||r.Status==='Ditolak Customer'){rejection(r,r['Alasan Penolakan']||'Penawaran ditolak customer.');return}
+    if(r.Status==='Disetujui Customer'||r.Status==='Disetujui'){
+      if(r['ID Registrasi'])advance(r['ID Registrasi'],'Data customer');
+      if(r['Nama PT']&&!custOf(r['Nama PT']))rows('6_Customer').push({'Nama PT':r['Nama PT'],items:[],ttd:{}});
+      const c=custOf(r['Nama PT']);if(c){c['ID Registrasi']=r['ID Registrasi']||c['ID Registrasi'];c['Status Akuisisi']='Penawaran Disetujui';}
+      return;
+    }
+    if(oldAfter)oldAfter(r);
+  };
+
+  /* Do not complete the quotation step until the customer accepts it. */
+  PD['5_Penawaran'].done=r=>['Disetujui Customer','Disetujui'].includes(r.Status)&&gOk('5_Penawaran',r);
+  PD['5_Penawaran'].rej=r=>['Ditolak','Ditolak Customer'].includes(r.Status)||r.Keputusan==='Ditolak';
+
+  const oldApSave=apSave;
+  apSave=function(){
+    const e=ED,neg=e&&e.negotiationOfferId?findOffer(e.negotiationOfferId):null;
+    if(e&&neg&&e['Status Approval']==='Disetujui'&&AP(e).pct<20){
+      e['Status Approval']='Ditolak';
+      e.Note=(e.Note?e.Note+'\n':'')+'DITOLAK OTOMATIS: margin '+AP(e).pct.toFixed(2)+'% di bawah batas minimum 20% untuk harga negosiasi.';
+    }
+    oldApSave();
+    if(!e||!neg)return;
+    if(e['Status Approval']==='Ditolak'){
+      rejection(neg,'Harga negosiasi ditolak karena margin '+AP(e).pct.toFixed(2)+'% di bawah batas minimum 20%, atau Approval Plan ditolak.');
+      persist();render();
+      alert('Harga negosiasi ditolak. Status penawaran dan progress menjadi DITOLAK; proses tidak dapat dilanjutkan.');
+      return;
+    }
+    if(e['Status Approval']==='Disetujui'){
+      (neg.items||[]).forEach(it=>{const row=priceOf(e,it);if(row)it.harga=row.price});
+      neg.Status='Terkirim';
+      neg['Approval Negosiasi']=e['No. Approval'];
+      const p=findProgress(neg['ID Registrasi']);if(p)p['Status Progress']='Penawaran';
+      persist();render();
+      alert('Approval Plan disetujui dengan margin '+AP(e).pct.toFixed(2)+'%. Penawaran diperbarui dan siap dikirim ulang ke customer.');
+    }
+  };
+})();
+
+</script>
 </body></html>
