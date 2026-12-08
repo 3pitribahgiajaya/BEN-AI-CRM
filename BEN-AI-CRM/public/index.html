@@ -969,7 +969,7 @@ function scPrint(rec){const it=(rec.items||[]).filter(x=>x.nama||x.kode||x.nomor
 rows('8_Schedule').forEach(r=>{if(!r.items)r.items=(r['Jenis Limbah']||r['Kode Limbah'])?[{kode:r['Kode Limbah']||'',nama:r['Jenis Limbah']||'',qty:r.Volume||'',uom:r.Satuan||'Kg'}]:[];if(!r.kirim)r.kirim=[];if(!r.ttd)r.ttd={}});
 
 let GE=null;
-function gOpen(n,i){if(n==='6_Customer'&&i==null){const ok=rows('5_Penawaran').some(q=>q.Status==='Disetujui Customer');if(!ok)return alert('Belum ada penawaran Disetujui Customer. Penawaran Terkirim/Negosiasi tidak dapat masuk Data Customer.');}const c=CF[n];GE={n,i:i==null?-1:i,rec:i==null?c.new():JSON.parse(JSON.stringify(rows(n)[i]))};(c.tables||[]).forEach(t=>GE.rec[t.k]=GE.rec[t.k]||[]);GE.rec.ttd=GE.rec.ttd||{};render();scrollTo(0,0)}
+function gOpen(n,i){if(n==='6_Customer'&&i==null){const ok=rows('5_Penawaran').some(q=>['Disetujui Customer','Disetujui','PO/SPK'].includes(q.Status));if(!ok)return alert('Belum ada penawaran Disetujui Customer. Penawaran Terkirim/Negosiasi tidak dapat masuk Data Customer.');}const c=CF[n];GE={n,i:i==null?-1:i,rec:i==null?c.new():JSON.parse(JSON.stringify(rows(n)[i]))};(c.tables||[]).forEach(t=>GE.rec[t.k]=GE.rec[t.k]||[]);GE.rec.ttd=GE.rec.ttd||{};render();scrollTo(0,0)}
 function gList(n){const c=CF[n],R=rows(n),f=qs.toLowerCase();$('#main').innerHTML=`<div class="bar"><button class="p" onclick="gOpen('${n}')">+ ${c.add}</button> <button onclick="expSheet('${n}')">Rekap Excel</button> <button onclick="stepHistory('${n}')">History</button><input id="gq" placeholder="Cari..." value="${esc(qs)}"></div>${c.recap?c.recap(R):''}<div class="tw"><table><thead><tr><th></th>${c.list.map(x=>`<th>${x[0]}</th>`).join('')}</tr></thead><tbody>${R.map((r,i)=>[r,i]).filter(([r])=>!f||JSON.stringify(r).toLowerCase().includes(f)).map(([r,i])=>`<tr><td class="ac"><button onclick="gOpen('${n}',${i})" title="Ubah">✎</button> ${c.print?(gOk(n,r)?`<button onclick="gPrint('${n}',${i})" title="Cetak">🖨</button> `:'<button disabled title="Checklist tanda tangan belum lengkap" title="Cetak">🖨</button> '):''}${isLocked(r)?`<button onclick="askRev('${n}',${i})" title="Terkunci: ajukan revisi">🔒</button> `:''}<button class="d" onclick="gDel('${n}',${i})" title="Hapus">🗑</button></td>${c.list.map(x=>`<td>${x[0]==='Status'||x[0]==='Proses'?pill(x[1](r)):x[2]==='h'?x[1](r):esc(x[1](r))}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${c.list.length+1}"><div class="empty"><b>Belum ada data</b><p>Tekan “+ ${c.add}” untuk membuat yang pertama.</p></div></td></tr>`}</tbody></table></div>`;
  $('#gq').oninput=e=>{qs=e.target.value;const p=e.target.selectionStart;gList(n);const q=$('#gq');q.focus();q.setSelectionRange(p,p)}}
 function gDel(n,i){const r=rows(n)[i];if(isLocked(r))return alert('Dokumen terkunci. Ajukan revisi ke Administrator.');if(!canDel())return alert('Peran Anda tidak diizinkan menghapus data.');if(!confirm('Arsipkan data ke Recycle Bin? Lampiran dipertahankan.'))return;trashPush(n,r);rows(n).splice(i,1);persist();render()}
@@ -1555,7 +1555,7 @@ function openRevision(e){const nowu=curUser();let r;
 function decPanel(id,ok){const e=(DB.revisi||[]).find(x=>x.id===id);if(!e)return;RVD={id,ok};pn('pn-m',`<div class="pnh"><b>${ok?'Setujui buka revisi':'Tolak permintaan revisi'}</b><small>${esc(e.label)} · ${esc(e.doc)}</small></div><div class="mbody"><p class="hint" style="margin:0 0 6px"><b>${esc(e.oleh)}</b> (${esc(e.peran)}) meminta revisi untuk <b>${esc(e.nama)}</b>:</p><p style="margin:0 0 12px;padding:10px 12px;border-radius:10px;background:var(--hv)">${esc(e.alasan)}</p>${ok?'<p class="hint" style="margin:0 0 8px">Setelah disetujui, dokumen terbuka untuk diubah dan tanda tangannya direset supaya ditandatangani ulang. Langkah berikutnya tertahan sampai revisi selesai.</p>':''}<label style="font-size:12.5px;font-weight:600;color:var(--mu)">Catatan Administrator ${ok?'(opsional)':'(wajib)'}</label><textarea id="rvcat" rows="3" style="width:100%"></textarea></div><div class="bar mbar"><button data-act2="pclose">Batal</button><button class="${ok?'p':'d'}" data-act2="rvgo">${ok?'Setujui':'Tolak'}</button></div>`)}
 function rvGo(){if(!RVD)return;const e=(DB.revisi||[]).find(x=>x.id===RVD.id),cat=(($('#rvcat')||{}).value||'').trim();if(!RVD.ok&&!cat)return alert('Isi catatan alasan penolakan.');const ok=RVD.ok;RVD=null;closePn();decide(e,ok,cat)}
 // ---- lanjut ke langkah berikutnya (isi otomatis dari proses sebelumnya)
-function goNext(reg,k){const p=progOf(reg);if(!p)return;const nx=k+1;if(nx===6){const q=rows('5_Penawaran').filter(x=>x['ID Registrasi']===reg).slice(-1)[0];if(q&&q.Status==='Negosiasi'&&(q.negotiationApprovalId||q.negoApprovalId)){const apId=q.negotiationApprovalId||q.negoApprovalId;const ai=rows('4_Approval_Plan').findIndex(a=>a['No. Approval']===apId);cur='4_Approval_Plan';apOpen(ai);return}if(!q||q.Status!=='Disetujui Customer')return alert('Data Customer hanya dapat dibuat setelah penawaran berstatus Disetujui Customer.');}cur=STEPM[nx];GE=null;ED=null;qs='';
+function goNext(reg,k){const p=progOf(reg);if(!p)return;const nx=k+1;if(nx===6){const q=rows('5_Penawaran').filter(x=>x['ID Registrasi']===reg).slice(-1)[0];if(q&&q.Status==='Negosiasi'&&(q.negotiationApprovalId||q.negoApprovalId)){const apId=q.negotiationApprovalId||q.negoApprovalId;const ai=rows('4_Approval_Plan').findIndex(a=>a['No. Approval']===apId);cur='4_Approval_Plan';apOpen(ai);return}if(!q||!['Disetujui Customer','Disetujui','PO/SPK'].includes(q.Status))return alert('Data Customer hanya dapat dibuat setelah penawaran disetujui customer atau PO/SPK diterima.');}cur=STEPM[nx];GE=null;ED=null;qs='';
  if(nx===2){gOpen('2_Sample');GE.rec['ID Registrasi']=reg;GE.rec['Asal Sampel']=p['Nama PT'];if(!GE.rec['Pemberi Sampel'])GE.rec['Pemberi Sampel']=p.PIC||'';smSync(GE.rec);gEdit()}
  else if(nx===3)render();
  else if(nx===4){apOpen();ED['ID Registrasi']=reg;apReg(reg)}
@@ -2832,7 +2832,7 @@ cur='CRM_Dashboard';render();
     }
     if(r.Status==='Negosiasi'){r._lastOfferStatus='Negosiasi';makeNegotiationApproval(r);return}
     if(r.Status==='Ditolak'||r.Status==='Ditolak Customer'){r._lastOfferStatus='Ditolak';rejection(r,r['Alasan Penolakan']||'Penawaran ditolak customer.');return}
-    if(r.Status==='Disetujui Customer'||r.Status==='Disetujui'){
+    if(['Disetujui Customer','Disetujui','PO/SPK'].includes(r.Status)){
       r._lastOfferStatus=r.Status;
       if(r['ID Registrasi'])advance(r['ID Registrasi'],'Data customer');
       if(r['Nama PT']&&!custOf(r['Nama PT']))rows('6_Customer').push({'Nama PT':r['Nama PT'],items:[],ttd:{}});
@@ -2842,7 +2842,7 @@ cur='CRM_Dashboard';render();
   };
 
   /* Do not complete the quotation step until the customer accepts it. */
-  PD['5_Penawaran'].done=r=>['Disetujui Customer','Disetujui'].includes(r.Status)&&gOk('5_Penawaran',r);
+  PD['5_Penawaran'].done=r=>['Disetujui Customer','Disetujui','PO/SPK'].includes(r.Status)&&gOk('5_Penawaran',r);
   PD['5_Penawaran'].rej=r=>['Ditolak','Ditolak Customer'].includes(r.Status)||r.Keputusan==='Ditolak';
 
   const oldApSave=apSave;
