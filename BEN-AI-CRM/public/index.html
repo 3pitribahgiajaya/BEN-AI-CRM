@@ -351,7 +351,8 @@ const cellFmt=(k,v)=>k==='Status Progress'||k==='Status'?pill(v):esc(v);
 function guide(){const g=$('#guide');if(!g)return;
  if(cur==='Dashboard'){g.innerHTML='<div class="gd"><div><small>Alur proses</small><b>Ikuti langkah 1 sampai 8</b><p>Mulai dari Prospek. Setiap langkah punya tombol untuk lanjut ke langkah berikutnya. Angka kecil di atas langkah menunjukkan jumlah data.</p></div><button class="nx" data-t="1_Progress">Mulai dari Prospek</button></div>';return}
  const k=SHL.findIndex(x=>x.n===cur),S=STEP[cur],nx=SHL[k+1];if(!S){g.innerHTML='';return}
- g.innerHTML=`<div class="gd"><div><small>Langkah ${k+1} dari ${SHL.length}</small><b>${S.t}</b><p>${S.d}</p></div>${nx?`<button class="nx" data-t="${nx.n}">Lanjut ke ${STEP[nx.n].l}</button>`:''}</div>`}
+ const canNext=cur==='5_Penawaran'?rows('5_Penawaran').some(r=>['Disetujui Customer','Disetujui','PO/SPK'].includes(r.Status)):true;
+ g.innerHTML=`<div class="gd"><div><small>Langkah ${k+1} dari ${SHL.length}</small><b>${S.t}</b><p>${S.d}</p></div>${nx&&canNext?`<button class="nx" data-t="${nx.n}">Lanjut ke ${STEP[nx.n].l}</button>`:''}</div>`}
 function tabs(){$('#tabs').innerHTML=`<button class="st home ${cur==='Dashboard'?'on':''}" data-t="Dashboard"><i>⌂</i><span>Ringkasan</span></button>`+SHL.map((x,k)=>{const c=rows(x.n).length;return`<button class="st ${x.n===cur?'on':''} ${c?'has':''}" data-t="${x.n}"><i>${k+1}</i><span>${STEP[x.n].l}</span>${c?`<em>${c}</em>`:''}</button>`}).join('');guide();{const a=$('#tabs .on');if(a&&$('#tabs').scrollTo)$('#tabs').scrollTo({left:Math.max(0,a.offsetLeft-60)})}
  $('#cl').innerHTML=rows('6_Customer').map(c=>`<option value="${esc(c['Nama PT'])}">`).join('')}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b){cur=b.dataset.t;qs='';ED=null;GE=null;render()}});
