@@ -1207,6 +1207,14 @@ function alerts(){const A=[],add=(lv,t,s,go)=>A.push({lv,t,s,go});
  rows('1_Progress').forEach(r=>{if(r['Status Progress']==='Baru'&&r['Tanggal Masuk']&&-dTo(r['Tanggal Masuk'])>=3)add('wr',`Prospek ${r['ID Registrasi']} belum diproses ${-dTo(r['Tanggal Masuk'])} hari`,r['Nama PT'],'1_Progress')});
  rows('4_Approval_Plan').forEach(r=>{if(!['Disetujui','Ditolak'].includes(r['Status Approval'])){const n=TTD.filter(([k])=>(r.ttd||{})[k]&&r.ttd[k].ok).length;add('wr',`Approval ${r['No. Approval']} menunggu tanda tangan (${n}/${TTD.length})`,r['Nama PT'],'4_Approval_Plan')}});
  rows('5_Penawaran').forEach(r=>{if(r['Tgl Follow-up']&&['Terkirim','Negosiasi'].includes(r.Status)&&dTo(r['Tgl Follow-up'])<=0)add('wr',`Follow-up penawaran ${r['No. Surat Penawaran']}`,r['Nama PT'],'5_Penawaran')});
+ rows('5_Penawaran').forEach(r=>{
+  if(r.Status!=='Terkirim'||!r._sentAt)return;
+  const days=Math.floor((Date.now()-Number(r._sentAt))/864e5);
+  const pr=rows('1_Progress').find(x=>x['ID Registrasi']===r['ID Registrasi']);
+  const pic=r['PIC Sales']||(pr&&pr.PIC)||'';
+  if(days>=3&&(curUser().role==='Administrator'||curUser().name===pic))
+   add('dg',`Penawaran ${r['No. Surat Penawaran']} belum ada feedback selama ${days} hari`,`${r['Nama PT']} · PIC Sales: ${pic||'Belum ditentukan'} · segera follow-up`,'5_Penawaran');
+ });
  rows('7_PKS').forEach(r=>{const s=pksSt(r);if(s==='Siap Cetak')add('info',`PKS ${r['No. PKS']} siap dicetak`,r['Nama PT'],'7_PKS');if(s==='Dicetak')add('wr',`PKS ${r['No. PKS']} belum diterima Legal`,r['Nama PT'],'7_PKS')});
  rows('8_Schedule').forEach(r=>{if(r.Status==='Terjadwal'&&r['Tanggal Angkut']){const d=dTo(r['Tanggal Angkut']);if(d<0)add('dg',`Schedule ${r['No. Schedule']} terlambat ${-d} hari`,r['Nama PT'],'8_Schedule');else if(d===0)add('info',`Schedule ${r['No. Schedule']} dijadwalkan hari ini`,r['Nama PT'],'8_Schedule')}});
  rows('M_Gudang').forEach(r=>{const a=ageOf(r);if(r.Status!=='Keluar'&&a!=null){const B=BS();if(a>=B)add('dg',`Stok ${r['No. Stok']} sudah ${a} hari (mencapai batas simpan ${B} hari)`,r['Nama Limbah'],'M_Gudang');else if(a>=B-15)add('wr',`Stok ${r['No. Stok']} berumur ${a} hari, sisa ${B-a} hari sampai batas ${B} hari`,r['Nama Limbah'],'M_Gudang');else if(a>=B-30)add('info',`Stok ${r['No. Stok']} berumur ${a} hari, sisa ${B-a} hari`,r['Nama Limbah'],'M_Gudang')}});
@@ -2811,13 +2819,19 @@ cur='CRM_Dashboard';render();
 
   const oldAfter=CF['5_Penawaran'].after;
   CF['5_Penawaran'].after=function(r){
-    if(r.Status==='Negosiasi'){makeNegotiationApproval(r);return}
-    if(r.Status==='Ditolak'||r.Status==='Ditolak Customer'){rejection(r,r['Alasan Penolakan']||'Penawaran ditolak customer.');return}
+    const p=findProgress(r['ID Registrasi']);
+    if(r.Status==='Terkirim'){
+      if(p&&p.PIC&&!r['PIC Sales'])r['PIC Sales']=p.PIC;
+      if(r._lastOfferStatus!=='Terkirim'||!r._sentAt)r._sentAt=Date.now();
+      r._lastOfferStatus='Terkirim';if(p)p['Status Progress']='Penawaran';return;
+    }
+    if(r.Status==='Negosiasi'){r._lastOfferStatus='Negosiasi';makeNegotiationApproval(r);return}
+    if(r.Status==='Ditolak'||r.Status==='Ditolak Customer'){r._lastOfferStatus='Ditolak';rejection(r,r['Alasan Penolakan']||'Penawaran ditolak customer.');return}
     if(r.Status==='Disetujui Customer'||r.Status==='Disetujui'){
+      r._lastOfferStatus=r.Status;
       if(r['ID Registrasi'])advance(r['ID Registrasi'],'Data customer');
       if(r['Nama PT']&&!custOf(r['Nama PT']))rows('6_Customer').push({'Nama PT':r['Nama PT'],items:[],ttd:{}});
-      const c=custOf(r['Nama PT']);if(c){c['ID Registrasi']=r['ID Registrasi']||c['ID Registrasi'];c['Status Akuisisi']='Penawaran Disetujui';}
-      return;
+      const c=custOf(r['Nama PT']);if(c){c['ID Registrasi']=r['ID Registrasi']||c['ID Registrasi'];c['Status Akuisisi']='Penawaran Disetujui';}return;
     }
     if(oldAfter)oldAfter(r);
   };
