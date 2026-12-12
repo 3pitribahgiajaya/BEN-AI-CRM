@@ -52,6 +52,11 @@ Status: Phase 0 inventory / preparation. The current Floot production app remain
 
 Free-plan ceilings are not unlimited. Current official Workers Free limits include 100,000 requests/day, 10 ms CPU per request, and five Cron Triggers per account. D1 Free includes 5 million rows read/day, 100,000 rows written/day and 5 GB total storage. Monitor usage and fail safely at quotas; do not promise uninterrupted service if a free quota is exceeded.
 
+
+## Free AI allowance
+
+Cloudflare Workers AI is available on Free with a published allocation of 10,000 Neurons/day. Choose a model that is explicitly available on Free, set a per-user and global budget, cap input/output tokens, cache repeatable research, and stop/fallback when the daily allowance is exhausted. Do not assume every model is free; some catalog models require a paid billing method. AI output must remain draft/recommendation-only.
+
 ## Migration invariants
 
 1. Floot production remains live and unchanged during build, data mapping, and QA.
